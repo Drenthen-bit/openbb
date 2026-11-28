@@ -23,7 +23,9 @@ class QuoteStream {
   connect() {
     if (this.ws) return;
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(`${proto}://${location.host}/terminal/ws`);
+    // The standalone build swaps in an in-page socket (see standalone/server.ts).
+    const Socket: typeof WebSocket = (window as any).__ODP_WS__ ?? WebSocket;
+    const ws = new Socket(`${proto}://${location.host}/terminal/ws`);
     this.ws = ws;
     ws.onopen = () => {
       this.retry = 0;

@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm, askText } from "./components/dialog";
 import GridLayout, { WidthProvider, type Layout } from "react-grid-layout";
 import { api, type Status } from "./lib/api";
 import { FUNCTIONS, functionFor, parseCommand, suggest, type Suggestion } from "./lib/commands";
@@ -72,7 +73,8 @@ export default function App() {
           }
           case "order": {
             const o = await api.submitOrder(cmd);
-            toast(
+            // Fills and rejections are also announced by the stream's order event.
+            if (o.status !== "filled" && o.status !== "rejected") toast(
               o.status === "filled"
                 ? `FILLED ${o.side.toUpperCase()} ${o.quantity} ${o.symbol} @ ${fmtPrice(o.filled_price)}`
                 : o.status === "rejected"
@@ -168,8 +170,8 @@ export default function App() {
             key={p.id}
             className={`page-tab ${i === ws.active ? "active" : ""}`}
             onClick={() => dispatch({ t: "page", index: i })}
-            onDoubleClick={() => {
-              const name = prompt("Rename page", p.name);
+            onDoubleClick={async () => {
+              const name = await askText("Rename page", p.name);
               if (name) dispatch({ t: "renamePage", index: i, name });
             }}
             title="Double-click to rename"
@@ -179,9 +181,9 @@ export default function App() {
               <span
                 className="page-x"
                 title="Rename page"
-                onClick={(e) => {
+                onClick={async (e) => {
                   e.stopPropagation();
-                  const name = prompt("Rename page", p.name);
+                  const name = await askText("Rename page", p.name);
                   if (name) dispatch({ t: "renamePage", index: i, name });
                 }}
               >
@@ -191,9 +193,9 @@ export default function App() {
             {ws.pages.length > 1 && i === ws.active && (
               <span
                 className="page-x"
-                onClick={(e) => {
+                onClick={async (e) => {
                   e.stopPropagation();
-                  if (confirm(`Close page "${p.name}"?`)) dispatch({ t: "removePage", index: i });
+                  if (await askConfirm(`Close page "${p.name}"?`)) dispatch({ t: "removePage", index: i });
                 }}
               >
                 ×

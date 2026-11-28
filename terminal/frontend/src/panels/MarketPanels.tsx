@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { askConfirm, askText } from "../components/dialog";
 import { api, type Quote, type Watchlist } from "../lib/api";
 import { useAsync } from "../lib/hooks";
 import { useQuotes } from "../lib/stream";
@@ -61,7 +62,7 @@ export function MonitorPanel({ panel, setOpts, setSymbol, run }: PanelProps) {
         <button
           className="btn"
           onClick={async () => {
-            const name = prompt("New watchlist name");
+            const name = await askText("New watchlist name");
             if (name) {
               const w = await api.createWatchlist(name, []);
               await lists.reload();
@@ -75,7 +76,7 @@ export function MonitorPanel({ panel, setOpts, setSymbol, run }: PanelProps) {
           <button
             className="btn"
             onClick={async () => {
-              if (confirm(`Delete watchlist "${wl.name}"?`)) {
+              if (await askConfirm(`Delete watchlist "${wl.name}"?`)) {
                 await api.deleteWatchlist(wl.id);
                 setOpts({ watchlist: undefined });
                 lists.reload();

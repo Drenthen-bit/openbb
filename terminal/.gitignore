@@ -3,3 +3,4 @@ frontend/dist/
 backend/odp_terminal/static/
 *.db
 frontend/tsconfig.tsbuildinfo
+frontend/dist-standalone/

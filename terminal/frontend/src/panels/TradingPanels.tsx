@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { askText } from "../components/dialog";
 import { api, type Order } from "../lib/api";
 import { useAsync } from "../lib/hooks";
 import { useQuote, useQuotes, useStreamEvents, type StreamEvent } from "../lib/stream";
@@ -165,7 +166,7 @@ export function PortfolioPanel({ setSymbol }: PanelProps) {
         <button
           className="btn"
           onClick={async () => {
-            const v = prompt("Reset paper account. Starting cash:", "1000000");
+            const v = await askText("Reset the paper account. Starting cash:", "1000000");
             if (v && Number(v) > 0) {
               await api.resetPortfolio(Number(v));
               pf.reload();

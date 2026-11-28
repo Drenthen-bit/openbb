@@ -79,6 +79,14 @@ The token can be sent as a bearer header, a `?token=` query parameter, or a long
 login cookie. The app shows an unlock screen if it doesn't have the token. Home-screen apps on
 iOS keep their own storage, so if the unlock screen appears there, enter the token once.
 
+### Standalone demo build
+
+`npm run build:standalone` (in `terminal/frontend`) produces one self-contained HTML file
+(`dist-standalone/index.html`). The demo engine, paper trading and alerts run in the browser
+(`src/standalone/`), and state is kept in browser storage. It needs no server, so it works for
+hosting a static demo and for trying the terminal on a phone or tablet. It never shows live data,
+and the OpenBB Data Explorer and AI analyst are unavailable in it.
+
 ### Frontend development
 
 ```sh

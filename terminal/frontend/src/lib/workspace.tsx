@@ -107,11 +107,12 @@ export function defaultWorkspace(): Workspace {
         id: uid(),
         name: "Research",
         panels: [
-          p("analyst", 0, 0, 5, 13),
+          import.meta.env.VITE_STANDALONE === "1" ? p("insights", 0, 0, 5, 22) : p("analyst", 0, 0, 5, 13),
           p("correlation", 5, 0, 4, 9, null),
           p("earnings", 9, 0, 3, 9, null),
-          p("notes", 5, 9, 7, 4),
-          p("api", 0, 13, 12, 9, null),
+          ...(import.meta.env.VITE_STANDALONE === "1"
+            ? [p("notes", 5, 9, 7, 13)]
+            : [p("notes", 5, 9, 7, 4), p("api", 0, 13, 12, 9, null)]),
         ],
       },
     ],

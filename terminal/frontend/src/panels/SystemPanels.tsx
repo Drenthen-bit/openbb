@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { askConfirm, askText } from "../components/dialog";
 import { api } from "../lib/api";
 import { FUNCTIONS } from "../lib/commands";
 import { useAsync } from "../lib/hooks";
@@ -168,7 +169,7 @@ export function SettingsPanel(_: PanelProps) {
           <button
             className="btn"
             onClick={async () => {
-              const name = prompt("Layout name", ws.pages[ws.active]?.name ?? "My layout");
+              const name = await askText("Layout name", ws.pages[ws.active]?.name ?? "My layout");
               if (name) {
                 await api.saveLayout(name, ws);
                 layouts.reload();
@@ -179,8 +180,8 @@ export function SettingsPanel(_: PanelProps) {
           </button>
           <button
             className="btn"
-            onClick={() => {
-              if (confirm("Reset the workspace to the default pages?")) dispatch({ t: "replace", ws: defaultWorkspace() });
+            onClick={async () => {
+              if (await askConfirm("Reset the workspace to the default pages?")) dispatch({ t: "replace", ws: defaultWorkspace() });
             }}
           >
             Reset to default
