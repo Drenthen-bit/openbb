@@ -16,7 +16,7 @@ import { api, type Bar } from "../lib/api";
 import { useAsync } from "../lib/hooks";
 import { bollinger, ema, macd, rsi, sma, vwap } from "../lib/indicators";
 import { useQuote } from "../lib/stream";
-import { fmtBig, fmtPct, fmtPrice, tone } from "../lib/format";
+import { fmtBig, fmtPct, fmtPrice, tone, unitDetail } from "../lib/format";
 import { ErrorState, Loading, SourceBadge } from "../components/ui";
 import type { PanelProps } from "./types";
 
@@ -223,6 +223,7 @@ export default function ChartPanel({ symbol, panel, setOpts }: PanelProps) {
       {shown && (
         <div className="chart-legend">
           <span className="sym">{symbol}</span>
+          {quote && <span className="unit">{unitDetail(quote)}</span>}
           <span>{shown.date.slice(0, intraday ? 16 : 10).replace("T", " ")}</span>
           <span>O {fmtPrice(shown.open)}</span>
           <span>H {fmtPrice(shown.high)}</span>

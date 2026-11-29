@@ -3,7 +3,7 @@ import { askConfirm, askText } from "../components/dialog";
 import { api, type Quote, type Watchlist } from "../lib/api";
 import { useAsync } from "../lib/hooks";
 import { useQuotes } from "../lib/stream";
-import { fmtBig, fmtChange, fmtDate, fmtPct, fmtPrice, fmtTime, isNum, tone } from "../lib/format";
+import { fmtBig, fmtChange, fmtDate, fmtPct, fmtPrice, fmtTime, isNum, tone, unitDetail } from "../lib/format";
 import { Chg, DataTable, Empty, ErrorState, Flash, Loading, SourceBadge, Tabs, type Column } from "../components/ui";
 import type { PanelProps } from "./types";
 
@@ -26,9 +26,11 @@ export function MonitorPanel({ panel, setOpts, setSymbol, run }: PanelProps) {
   const rows = (wl?.symbols ?? []).map((s) => ({ symbol: s, q: quotes[s] }));
   const cols: Column<{ symbol: string; q?: Quote }>[] = [
     { key: "symbol", label: "Ticker", render: (r) => <span className="sym">{r.symbol}</span> },
+    { key: "name", label: "Name", sortValue: (r) => r.q?.name, render: (r) => <span className="ellipsis name-cell" title={r.q?.name ?? ""}>{r.q?.name ?? ""}</span> },
     { key: "last", label: "Last", align: "right", sortValue: (r) => r.q?.last, render: (r) => <Flash value={r.q?.last}>{fmtPrice(r.q?.last)}</Flash> },
-    { key: "chg", label: "Net", align: "right", sortValue: (r) => r.q?.change, render: (r) => <Chg v={r.q?.change}>{fmtChange(r.q?.change)}</Chg> },
+    { key: "unit", label: "Ccy", render: (r) => <span className="muted unit">{unitDetail(r.q)}</span> },
     { key: "pct", label: "%Chg", align: "right", sortValue: (r) => r.q?.change_percent, render: (r) => <Chg v={r.q?.change_percent}>{fmtPct(r.q?.change_percent)}</Chg> },
+    { key: "chg", label: "Net", align: "right", sortValue: (r) => r.q?.change, render: (r) => <Chg v={r.q?.change}>{fmtChange(r.q?.change)}</Chg> },
     { key: "bid", label: "Bid", align: "right", render: (r) => fmtPrice(r.q?.bid) },
     { key: "ask", label: "Ask", align: "right", render: (r) => fmtPrice(r.q?.ask) },
     { key: "vol", label: "Volume", align: "right", sortValue: (r) => r.q?.volume, render: (r) => fmtBig(r.q?.volume) },
@@ -121,11 +123,11 @@ function SnapshotPanel({ loader, setSymbol, showRegion, unit }: { loader: () => 
   const rows: Record<string, any>[] = data?.data ?? [];
   const cols: Column<Record<string, any>>[] = [
     { key: "symbol", label: "Ticker", render: (r) => <span className="sym">{r.symbol}</span> },
-    { key: "name", label: "Name", render: (r) => <span className="ellipsis">{r.name}</span> },
-    ...(unit ? [{ key: "unit", label: "Unit", render: (r: Record<string, any>) => <span className="muted">{r.unit ?? r.units ?? ""}</span> }] : []),
+    { key: "name", label: "Name", render: (r) => <span className="ellipsis name-cell" title={r.name}>{r.name}</span> },
     { key: "price", label: "Last", align: "right", render: (r) => <Flash value={r.price}>{fmtPrice(r.price ?? r.value)}</Flash> },
-    { key: "change", label: "Net", align: "right", render: (r) => <Chg v={r.change}>{fmtChange(r.change)}</Chg> },
+    { key: "unit", label: unit ? "Unit" : "Quoted in", render: (r: Record<string, any>) => <span className="muted unit">{unitDetail(r) || r.units || ""}</span> },
     { key: "change_percent", label: "%Chg", align: "right", render: (r) => <Chg v={r.change_percent}>{fmtPct(r.change_percent)}</Chg> },
+    { key: "change", label: "Net", align: "right", render: (r) => <Chg v={r.change}>{fmtChange(r.change)}</Chg> },
   ];
   const grouped = showRegion ? groupBy(rows, (r) => r.region ?? "Other") : { "": rows };
   return (
@@ -189,6 +191,7 @@ export function MoversPanel({ panel, setOpts, setSymbol }: PanelProps) {
               { key: "symbol", label: "Ticker", render: (r) => <span className="sym">{r.symbol}</span> },
               { key: "name", render: (r) => <span className="ellipsis">{r.name}</span> },
               { key: "price", label: "Last", align: "right", render: (r) => fmtPrice(r.price) },
+              { key: "ccy", label: "Ccy", render: (r) => <span className="muted unit">{r.currency ?? (data?.source === "demo" ? "USD" : "")}</span> },
               { key: "change_percent", label: "%Chg", align: "right", render: (r) => <Chg v={r.change_percent}>{fmtPct(r.change_percent)}</Chg> },
               { key: "volume", align: "right", render: (r) => fmtBig(r.volume) },
             ]}

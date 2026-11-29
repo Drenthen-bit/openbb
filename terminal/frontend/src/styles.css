@@ -365,3 +365,12 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
 .dialog-title { font-size: 13px; }
 .dialog-actions { justify-content: flex-end; margin: 0; }
 .btn-primary { background: #2a1d08; border-color: var(--accent); color: var(--accent); }
+
+/* ---------------------------------------------------------------- units and names */
+.unit { font-size: 10px; color: var(--muted); letter-spacing: 0.02em; white-space: nowrap; }
+.des-unit { font-size: 13px; color: var(--muted); }
+.name-cell { max-width: 120px; color: #c4c9d1; font-family: var(--font-ui); }
+.mode-pill { font: inherit; cursor: pointer; }
+.notice { width: min(560px, 100%); font-family: var(--font-ui); font-size: 13px; }
+.notice p { margin: 0; }
+.notice-title { font-family: var(--font-mono); font-weight: 700; letter-spacing: 0.04em; }

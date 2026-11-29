@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { useAsync } from "../lib/hooks";
 import { useQuote } from "../lib/stream";
-import { fmtBig, fmtChange, fmtDate, fmtInt, fmtPct, fmtPrice, isNum, labelize, tone } from "../lib/format";
+import { fmtBig, fmtChange, fmtDate, fmtInt, fmtPct, fmtPrice, isNum, labelize, tone, unitDetail, unitOf } from "../lib/format";
 import { AutoTable, Chg, DataTable, Empty, ErrorState, Flash, KV, Loading, SourceBadge, Tabs } from "../components/ui";
 import type { PanelProps } from "./types";
 
@@ -25,11 +25,18 @@ export function QuotePanel({ symbol, run }: PanelProps) {
             <div className="muted">{[q?.exchange ?? p.exchange, p.sector, p.industry].filter(Boolean).join(" · ")}</div>
           </div>
           <div className="des-px">
-            <Flash value={q?.last} className="des-last">
-              {fmtPrice(q?.last)}
-            </Flash>
+            <div>
+              <Flash value={q?.last} className="des-last">
+                {fmtPrice(q?.last)}
+              </Flash>{" "}
+              <span className="des-unit">{unitOf(q) || "ccy n/a"}</span>
+            </div>
             <div className={tone(q?.change)}>
               {fmtChange(q?.change)} ({fmtPct(q?.change_percent)})
+            </div>
+            <div className="muted small">
+              {q?.kind === "index" && q.currency ? `Index level · ${q.currency} market · ` : ""}
+              {q?.timestamp ? `as of ${new Date(q.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}
             </div>
             <SourceBadge source={q?.source ?? prof.data?.source} provider={prof.data?.provider} />
           </div>
@@ -49,7 +56,8 @@ export function QuotePanel({ symbol, run }: PanelProps) {
             items={[
               ["52W Range", `${fmtPrice(q?.year_low)} – ${fmtPrice(q?.year_high)}`],
               ["52W Position", pos52 === null ? "—" : fmtPct(pos52, 0, false)],
-              ["Market Cap", fmtBig(q?.market_cap ?? p.market_cap)],
+              ["Market Cap", `${fmtBig(q?.market_cap ?? p.market_cap)}${q?.currency && (q?.market_cap ?? p.market_cap) ? ` ${q.currency}` : ""}`],
+              ["Quoted in", unitDetail(q) || "not reported"],
               ["P/E", isNum(p.pe_ratio) ? p.pe_ratio.toFixed(1) : "—"],
               ["Beta", isNum(p.beta) ? p.beta.toFixed(2) : "—"],
               ["Div Yield", isNum(p.dividend_yield) ? fmtPct(p.dividend_yield, 2, false) : "—"],
@@ -122,7 +130,10 @@ export function FundamentalsPanel({ symbol, panel, setOpts }: PanelProps) {
           <table className="tbl tbl-dense fa">
             <thead>
               <tr>
-                <th>{symbol} · {labelize(statement)}</th>
+                <th>
+                  {symbol} · {labelize(statement)}
+                  <span className="muted"> · {rows[0]?.currency ?? rows[0]?.reported_currency ?? (data?.source === "demo" ? "USD" : "currency not reported")}</span>
+                </th>
                 {rows.map((r, i) => (
                   <th key={i} style={{ textAlign: "right" }}>
                     {r.fiscal_period && r.fiscal_period !== "FY" ? `${r.fiscal_period} ` : ""}
@@ -225,7 +236,7 @@ export function OptionsPanel({ symbol, panel, setOpts }: PanelProps) {
         </select>
         <Tabs value={view} onChange={(v) => setOpts({ view: v })} options={[{ value: "chain", label: "Chain" }, { value: "smile", label: "IV Smile" }, { value: "oi", label: "OI Profile" }]} />
         <span className="muted">
-          Spot {fmtPrice(px)} · P/C OI {totals.cOI ? (totals.pOI / totals.cOI).toFixed(2) : "—"} · P/C Vol {totals.cV ? (totals.pV / totals.cV).toFixed(2) : "—"}
+          Spot {fmtPrice(px)} {unitOf(q)} · premiums per share{unitOf(q) ? ` in ${unitOf(q)}` : ""} · P/C OI {totals.cOI ? (totals.pOI / totals.cOI).toFixed(2) : "—"} · P/C Vol {totals.cV ? (totals.pV / totals.cV).toFixed(2) : "—"}
         </span>
         <span className="grow" />
         <SourceBadge source={data?.source} provider={data?.provider} />

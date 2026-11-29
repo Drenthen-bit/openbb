@@ -116,6 +116,24 @@ export const COMMODITIES: Record<string, [string, string, number, number]> = {
   ZS: ["Soybeans", "USc/bu", 990, 0.2],
 };
 
+// Home-market currency of each index (index levels themselves are in points).
+export const INDEX_CURRENCY: Record<string, string | null> = {
+  SPX: "USD", NDX: "USD", DJI: "USD", RUT: "USD", VIX: null, TSX: "CAD", BVSP: "BRL", UKX: "GBP", DAX: "EUR",
+  CAC: "EUR", SX5E: "EUR", SMI: "CHF", AEX: "EUR", NKY: "JPY", HSI: "HKD", SHCOMP: "CNY", AS51: "AUD",
+  KOSPI: "KRW", SENSEX: "INR",
+};
+
+/** How a symbol is priced: asset kind, currency and display unit. */
+export function instrument(symbol: string): { kind: string; currency: string | null; unit: string } {
+  const s = symbol.toUpperCase().replace(/^\^/, "").replace(/[-/]/g, "");
+  if (UNIVERSE[s]) return { kind: UNIVERSE[s][1] === "ETF" ? "etf" : "equity", currency: "USD", unit: "USD" };
+  if (INDICES[s]) return s === "VIX" ? { kind: "index", currency: null, unit: "vol pts" } : { kind: "index", currency: INDEX_CURRENCY[s] ?? null, unit: "pts" };
+  if (FX[s]) return { kind: "fx", currency: s.slice(3), unit: `${s.slice(3)} per ${s.slice(0, 3)}` };
+  if (CRYPTO[s]) return { kind: "crypto", currency: "USD", unit: "USD" };
+  if (COMMODITIES[s]) return { kind: "commodity", currency: "USD", unit: COMMODITIES[s][1].replace("USc", "US¢") };
+  return { kind: "equity", currency: "USD", unit: "USD" };
+}
+
 // ---------------------------------------------------------------- seeded randomness
 function hash(...parts: unknown[]): number {
   const s = parts.map(String).join("|");
@@ -319,7 +337,7 @@ export function quote(symbol: string): Row {
     year_high: Math.max(...year.map((b) => b.high)),
     year_low: Math.min(...year.map((b) => b.low)),
     market_cap: meta && meta[1] !== "ETF" ? meta[6] * 1e6 * last : null,
-    currency: "USD",
+    ...instrument(symbol),
     timestamp: new Date(now).toISOString(),
   };
 }
@@ -694,14 +712,15 @@ export function earningsCalendar(): Row[] {
 export function indexSnapshots(): Row[] {
   return Object.entries(INDICES).map(([sym, [name, region]]) => {
     const q = quote(sym);
-    return { symbol: sym, name, region, price: q.last, change: q.change, change_percent: q.change_percent, high: q.high, low: q.low, prev_close: q.prev_close };
+    return { symbol: sym, name, region, ...instrument(sym), price: q.last, change: q.change, change_percent: q.change_percent, high: q.high, low: q.low, prev_close: q.prev_close };
   });
 }
 
 function snap(table: Record<string, any[]>, kind: string): Row[] {
   return Object.entries(table).map(([sym, s]) => {
     const q = quote(sym);
-    return { symbol: sym, name: s[0], kind, unit: kind === "commodity" ? s[1] : null, price: q.last, change: q.change, change_percent: q.change_percent, high: q.high, low: q.low };
+    void kind;
+    return { symbol: sym, name: s[0], ...instrument(sym), price: q.last, change: q.change, change_percent: q.change_percent, high: q.high, low: q.low };
   });
 }
 export const fxSnapshots = () => snap(FX, "fx");

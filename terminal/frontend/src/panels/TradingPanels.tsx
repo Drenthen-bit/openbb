@@ -3,7 +3,7 @@ import { askText } from "../components/dialog";
 import { api, type Order } from "../lib/api";
 import { useAsync } from "../lib/hooks";
 import { useQuote, useQuotes, useStreamEvents, type StreamEvent } from "../lib/stream";
-import { fmtBig, fmtChange, fmtDate, fmtInt, fmtMoney, fmtPct, fmtPrice, isNum, tone } from "../lib/format";
+import { fmtBig, fmtChange, fmtDate, fmtInt, fmtMoney, fmtPct, fmtPrice, isNum, tone, unitDetail } from "../lib/format";
 import { Chg, DataTable, Empty, ErrorState, Flash, KV, Loading, SourceBadge, Tabs } from "../components/ui";
 import type { PanelProps } from "./types";
 
@@ -63,7 +63,7 @@ export function TicketPanel({ symbol, setSymbol }: PanelProps) {
   return (
     <div className="panel-fill">
       <div className="scroll pad ticket">
-        <div className="ticket-banner">PAPER TRADING · simulated fills, no real orders</div>
+        <div className="ticket-banner">PAPER TRADING · simulated fills, no real orders · account in USD</div>
         <label>
           Security
           <input className="input" value={sym} onChange={(e) => setSym(e.target.value.toUpperCase())} onBlur={() => sym && sym !== symbol && setSymbol(sym)} />
@@ -124,7 +124,21 @@ export function TicketPanel({ symbol, setSymbol }: PanelProps) {
             <option value="gtc">GTC</option>
           </select>
         </label>
-        <KV items={[["Est. notional", fmtMoney(notional)]]} />
+        <KV
+          items={[
+            ["Quoted in", unitDetail(q) || "—"],
+            ["Est. notional", q?.currency && q.currency !== "USD" ? `${fmtPrice(notional)} ${q.currency}` : fmtMoney(notional)],
+          ]}
+        />
+        {q && (q.kind === "index" || q.kind === "commodity" || (q.currency && q.currency !== "USD")) && (
+          <div className="state-error small">
+            {q.kind === "index"
+              ? "Indices can't be traded directly. Trade an ETF that tracks it (e.g. SPY)."
+              : q.kind === "commodity"
+                ? "Commodity prices are reference prices. Trade a commodity ETF (e.g. GLD)."
+                : `The paper account is in USD; ${sym} is priced in ${q.currency}.`}
+          </div>
+        )}
         <button className={`btn btn-wide ${side}`} disabled={busy || !sym || !(n > 0)} onClick={submit}>
           {busy ? "Sending…" : `${side.toUpperCase()} ${qty || 0} ${sym}`}
         </button>
@@ -161,7 +175,7 @@ export function PortfolioPanel({ setSymbol }: PanelProps) {
   return (
     <div className="panel-fill">
       <div className="toolbar">
-        <span className="muted">{p.account.name}</span>
+        <span className="muted">{p.account.name} · all values in USD</span>
         <span className="grow" />
         <button
           className="btn"

@@ -130,6 +130,35 @@ COMMODITIES: dict[str, tuple[str, str, float, float]] = {
 }
 
 
+# Home-market currency of each index (index levels themselves are in points).
+INDEX_CURRENCY = {
+    "SPX": "USD", "NDX": "USD", "DJI": "USD", "RUT": "USD", "VIX": None, "TSX": "CAD", "BVSP": "BRL",
+    "UKX": "GBP", "DAX": "EUR", "CAC": "EUR", "SX5E": "EUR", "SMI": "CHF", "AEX": "EUR", "NKY": "JPY",
+    "HSI": "HKD", "SHCOMP": "CNY", "AS51": "AUD", "KOSPI": "KRW", "SENSEX": "INR",
+}
+
+
+def instrument(symbol: str) -> dict:
+    """How a symbol is priced: asset kind, currency and display unit."""
+    s = symbol.upper().lstrip("^").replace("-", "").replace("/", "")
+    if s in UNIVERSE:
+        kind = "etf" if UNIVERSE[s][1] == "ETF" else "equity"
+        return {"kind": kind, "currency": "USD", "unit": "USD"}
+    if s in INDICES:
+        if s == "VIX":
+            return {"kind": "index", "currency": None, "unit": "vol pts"}
+        return {"kind": "index", "currency": INDEX_CURRENCY.get(s), "unit": "pts"}
+    if s in FX:
+        base, quote_ccy = s[:3], s[3:]
+        return {"kind": "fx", "currency": quote_ccy, "unit": f"{quote_ccy} per {base}"}
+    if s in CRYPTO:
+        return {"kind": "crypto", "currency": "USD", "unit": "USD"}
+    if s in COMMODITIES:
+        unit = COMMODITIES[s][1]
+        return {"kind": "commodity", "currency": "USD", "unit": unit.replace("USc", "US¢")}
+    return {"kind": "equity", "currency": "USD", "unit": "USD"}
+
+
 def _seed(*parts: object) -> int:
     digest = hashlib.sha256("|".join(str(p) for p in parts).encode()).hexdigest()
     return int(digest[:16], 16)
@@ -296,7 +325,7 @@ def quote(symbol: str) -> dict:
         "year_high": max(b["high"] for b in year),
         "year_low": min(b["low"] for b in year),
         "market_cap": mcap,
-        "currency": "USD",
+        **instrument(symbol),
         "timestamp": datetime.fromtimestamp(now, timezone.utc).isoformat(),
     }
 
@@ -718,6 +747,7 @@ def index_snapshots() -> list[dict]:
                 "symbol": sym,
                 "name": name,
                 "region": region,
+                **instrument(sym),
                 "price": q["last"],
                 "change": q["change"],
                 "change_percent": q["change_percent"],
@@ -738,7 +768,7 @@ def _snap(table: dict, kind: str) -> list[dict]:
                 "symbol": sym,
                 "name": spec[0],
                 "kind": kind,
-                "unit": spec[1] if kind == "commodity" else None,
+                **instrument(sym),
                 "price": q["last"],
                 "change": q["change"],
                 "change_percent": q["change_percent"],

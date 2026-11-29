@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import ai, analytics
-from .market import DataUnavailable, MarketData
+from .market import DataUnavailable, MarketData, pricing
 from .store import Store
 from .trading import OrderError, Quote, TradingEngine
 
@@ -86,6 +86,19 @@ class LoginIn(BaseModel):
 class CredentialIn(BaseModel):
     name: str
     value: str
+
+
+def untradable_reason(symbol: str, quote_row: dict) -> str | None:
+    """Why the USD paper account can't trade this instrument, or None if it can."""
+    info = {**pricing(symbol), **{k: v for k, v in quote_row.items() if k in ("kind", "currency") and v}}
+    kind, ccy = info.get("kind"), info.get("currency")
+    if kind == "index":
+        return f"{symbol} is an index and can't be traded directly. Trade an ETF that tracks it instead (for example SPY for the S&P 500)."
+    if kind == "commodity":
+        return f"{symbol} is a reference commodity price; futures contracts aren't modelled. Trade a commodity ETF instead (for example GLD for gold)."
+    if ccy and ccy != "USD":
+        return f"The paper account is in USD and {symbol} is priced in {ccy}. Only USD-priced instruments can be traded."
+    return None
 
 
 # ----------------------------------------------------------------- hub
@@ -521,7 +534,11 @@ def create_app(
 
     @app.post(f"{api}/orders")
     async def submit_order(body: OrderIn):
-        quotes = await quotes_for({body.symbol.strip().upper()})
+        sym = body.symbol.strip().upper()
+        quotes = await quotes_for({sym})
+        why = untradable_reason(sym, state["last_quotes"].get(sym, {}))
+        if why:
+            raise HTTPException(400, why)
         q = quotes.get(body.symbol.strip().upper())
         if q is None and body.order_type == "market":
             raise HTTPException(503, f"no quote available for {body.symbol.upper()}; market order not accepted")

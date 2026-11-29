@@ -126,6 +126,15 @@ function tryFill(o: Row, q: Q): boolean {
   return true;
 }
 
+/** Why the USD paper account can't trade this instrument, or null if it can. */
+function untradableReason(symbol: string): string | null {
+  const { kind, currency } = demo.instrument(symbol);
+  if (kind === "index") return `${symbol} is an index and can't be traded directly. Trade an ETF that tracks it instead (for example SPY for the S&P 500).`;
+  if (kind === "commodity") return `${symbol} is a reference commodity price; futures contracts aren't modelled. Trade a commodity ETF instead (for example GLD for gold).`;
+  if (currency && currency !== "USD") return `The paper account is in USD and ${symbol} is priced in ${currency}. Only USD-priced instruments can be traded.`;
+  return null;
+}
+
 function submitOrder(b: Row): Row {
   const symbol = String(b.symbol ?? "").trim().toUpperCase();
   const side = String(b.side ?? "").toLowerCase();
@@ -136,6 +145,8 @@ function submitOrder(b: Row): Row {
   if (side !== "buy" && side !== "sell") throw new HttpError(400, "side must be buy or sell");
   if (!["market", "limit", "stop", "stop_limit"].includes(type)) throw new HttpError(400, "order_type must be market, limit, stop or stop_limit");
   if (!(qty > 0)) throw new HttpError(400, "quantity must be positive");
+  const why = untradableReason(symbol);
+  if (why) throw new HttpError(400, why);
   if ((type === "limit" || type === "stop_limit") && !(b.limit_price > 0)) throw new HttpError(400, "limit price required");
   if ((type === "stop" || type === "stop_limit") && !(b.stop_price > 0)) throw new HttpError(400, "stop price required");
   const o: Row = {

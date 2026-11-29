@@ -324,3 +324,32 @@ def test_token_protects_data_routes_and_websocket():
 
 def test_no_token_means_open_access(client):
     assert client.get("/terminal/session").json() == {"auth_required": False, "authenticated": True}
+
+
+# ------------------------------------------------------------------ currency and units
+def test_instruments_carry_currency_and_unit():
+    assert demo.quote("AAPL")["currency"] == "USD"
+    nky = demo.quote("NKY")
+    assert (nky["kind"], nky["currency"], nky["unit"]) == ("index", "JPY", "pts")
+    fx = demo.quote("USDJPY")
+    assert (fx["currency"], fx["unit"]) == ("JPY", "JPY per USD")
+    assert demo.instrument("ZC")["unit"] == "US¢/bu"
+    assert all(r["unit"] for r in demo.index_snapshots())
+
+
+def test_live_pricing_inference():
+    from odp_terminal.market import pricing
+
+    assert pricing("AAPL", "cboe")["currency"] == "USD"
+    assert pricing("SHOP", "tmx")["currency"] is None  # not guessed
+    assert pricing("SHOP", "tmx", "CAD")["currency"] == "CAD"
+    assert pricing("EURUSD")["unit"] == "USD per EUR"
+    assert pricing("^SPX")["unit"] == "pts"
+
+
+def test_paper_account_only_trades_usd_instruments(client):
+    for sym in ("NKY", "USDJPY", "ZC"):
+        r = client.post("/terminal/orders", json={"symbol": sym, "side": "buy", "quantity": 1})
+        assert r.status_code == 400, sym
+    assert client.post("/terminal/orders", json={"symbol": "EURUSD", "side": "buy", "quantity": 1000}).json()["status"] == "filled"
+    assert client.post("/terminal/orders", json={"symbol": "BTCUSD", "side": "buy", "quantity": 1}).json()["status"] == "filled"

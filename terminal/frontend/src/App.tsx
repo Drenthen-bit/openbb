@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm, askText } from "./components/dialog";
+import DataNotice, { noticeKey } from "./components/DataNotice";
 import GridLayout, { WidthProvider, type Layout } from "react-grid-layout";
 import { api, type Status } from "./lib/api";
 import { FUNCTIONS, functionFor, parseCommand, suggest, type Suggestion } from "./lib/commands";
@@ -158,10 +159,29 @@ export default function App() {
   const rowHeight = useRowHeight(mainRef);
   const narrow = useNarrow();
   const [launcher, setLauncher] = useState(false);
+  const [notice, setNotice] = useState(false);
+  // Show the data-source explainer the first time each data mode is seen on this device.
+  useEffect(() => {
+    if (!status) return;
+    try {
+      if (!localStorage.getItem(noticeKey(status))) setNotice(true);
+    } catch {
+      setNotice(true);
+    }
+  }, [status?.mode, status?.standalone]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeNotice = () => {
+    setNotice(false);
+    try {
+      if (status) localStorage.setItem(noticeKey(status), "1");
+    } catch {
+      /* ignore */
+    }
+  };
 
   return (
     <div className="app">
-      <TopBar run={run} cmdRef={cmdRef} status={status} onMenu={() => setLauncher(true)} />
+      <TopBar run={run} cmdRef={cmdRef} status={status} onMenu={() => setLauncher(true)} onMode={() => setNotice(true)} />
+      {notice && status && <DataNotice status={status} onClose={closeNotice} />}
       {launcher && <Launcher run={run} onClose={() => setLauncher(false)} />}
       <TickerTape run={run} />
       <div className="pages">
@@ -416,7 +436,7 @@ const PanelFrame = memo(function PanelFrame({ panel, run, maximized, onMaximize 
 });
 
 // ---------------------------------------------------------------- top bar & command line
-function TopBar({ run, cmdRef, status, onMenu }: { run: (s: string) => Promise<boolean>; cmdRef: React.RefObject<HTMLInputElement>; status: Status | null; onMenu: () => void }) {
+function TopBar({ run, cmdRef, status, onMenu, onMode }: { run: (s: string) => Promise<boolean>; cmdRef: React.RefObject<HTMLInputElement>; status: Status | null; onMenu: () => void; onMode: () => void }) {
   const { ws } = useWorkspace();
   const [value, setValue] = useState("");
   const [sel, setSel] = useState(0);
@@ -535,9 +555,9 @@ function TopBar({ run, cmdRef, status, onMenu }: { run: (s: string) => Promise<b
         )}
       </div>
       <Clock />
-      <span className={`mode-pill mode-${status?.mode ?? "unknown"}`} title={status?.mode === "demo" ? "Synthetic data — not real market prices" : "Live data from OpenBB providers"}>
-        {status ? (status.mode === "demo" ? "DEMO DATA" : "LIVE") : "…"}
-      </span>
+      <button className={`mode-pill mode-${status?.mode ?? "unknown"}`} onClick={onMode} title="What data am I looking at?">
+        {status ? (status.mode === "demo" ? "DEMO · SIMULATED" : "LIVE · DELAYED") : "…"}
+      </button>
     </div>
   );
 }
@@ -569,7 +589,7 @@ function TickerTape({ run }: { run: (s: string) => Promise<boolean> }) {
     <div className="tape">
       <div className="tape-inner">
         {[...items, ...items].map(({ s, q }, i) => (
-          <span key={i} className="tape-item" onClick={() => run(s)}>
+          <span key={i} className="tape-item" onClick={() => run(s)} title={q?.name ? `${q.name} · ${q.unit ?? q.currency ?? ""}` : s}>
             <span className="sym">{s}</span> {fmtPrice(q?.last)} <span className={tone(q?.change_percent)}>{fmtPct(q?.change_percent)}</span>
           </span>
         ))}
@@ -611,7 +631,10 @@ function StatusBar({ status }: { status: Status | null }) {
         </b>
         {st && st.requested_mode !== st.mode ? ` (requested ${st.requested_mode})` : st?.requested_mode === "auto" ? " (auto)" : ""}
       </span>
-      {st?.mode === "demo" && <span className="accent">Synthetic prices for demonstration — not real market data</span>}
+      {st?.mode === "demo" && (
+        <span className="accent">{st.standalone ? "Simulated prices · this version runs in your browser and can't load market data" : "Simulated prices · not real market data"}</span>
+      )}
+      {st?.mode === "live" && <span className="muted">Real prices via OpenBB · free feeds are typically ~15 min delayed</span>}
       <span className="grow" />
       <span className="muted">Paper trading only · not investment advice</span>
       <span className="muted">Powered by OpenBB Open Data Platform</span>

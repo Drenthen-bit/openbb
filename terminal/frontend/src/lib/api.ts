@@ -29,6 +29,9 @@ export interface Quote {
   year_low?: number | null;
   market_cap?: number | null;
   currency?: string | null;
+  /** How the price is quoted: "USD", "pts", "JPY per USD", "USD/bbl"… */
+  unit?: string | null;
+  kind?: "equity" | "etf" | "index" | "fx" | "crypto" | "commodity" | string;
   timestamp?: string;
   source?: Source;
 }
@@ -55,6 +58,9 @@ export interface Status {
   server_time: number;
   uptime: number;
   clients: number;
+  /** Set by the in-browser standalone build, which has no server. */
+  standalone?: boolean;
+  provider_note?: string;
 }
 
 export interface Order {

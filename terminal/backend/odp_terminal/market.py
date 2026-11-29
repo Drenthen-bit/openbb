@@ -91,7 +91,32 @@ def records(results: Any) -> list[dict]:
     return []
 
 
-def normalize_quote(r: dict) -> dict:
+US_PROVIDERS = ("cboe", "nasdaq")
+
+
+def pricing(symbol: str, provider: str | None = None, currency: str | None = None) -> dict:
+    """Asset kind, currency and display unit for a live symbol.
+
+    Uses the provider's currency when it reports one. Otherwise it is inferred only where
+    the market makes it unambiguous (FX pairs, USD crypto pairs, US-listed equities from
+    US providers); anything else stays unknown rather than guessed.
+    """
+    s = symbol.upper().lstrip("^")
+    kind = asset_class(symbol)
+    if kind == "index":
+        return {"kind": "index", "currency": currency or demo.INDEX_CURRENCY.get(s), "unit": "vol pts" if s == "VIX" else "pts"}
+    if kind == "fx":
+        base, quote_ccy = s[:3], s[3:6]
+        return {"kind": "fx", "currency": quote_ccy, "unit": f"{quote_ccy} per {base}"}
+    if kind == "crypto":
+        ccy = currency or ("USD" if s.replace("-", "").endswith("USD") else None)
+        return {"kind": "crypto", "currency": ccy, "unit": ccy}
+    if not currency and provider in US_PROVIDERS:
+        currency = "USD"
+    return {"kind": "equity", "currency": currency, "unit": currency}
+
+
+def normalize_quote(r: dict, provider: str | None = None) -> dict:
     last = _num(_first(r, "last_price", "price", "last", "close", "mark"))
     prev = _num(_first(r, "prev_close", "previous_close"))
     change = _num(r.get("change"))
@@ -119,7 +144,7 @@ def normalize_quote(r: dict) -> dict:
         "year_high": _num(_first(r, "year_high", "fifty_two_week_high")),
         "year_low": _num(_first(r, "year_low", "fifty_two_week_low")),
         "market_cap": _num(r.get("market_cap")),
-        "currency": r.get("currency"),
+        **pricing(str(r.get("symbol", "")), provider, r.get("currency")),
         "timestamp": _first(r, "last_timestamp", "timestamp", "date") or datetime.now().isoformat(),
     }
 
@@ -286,7 +311,7 @@ class MarketData:
 
         async def one(batch: list[str]):
             recs, provider = await self.call("equity.price.quote", PROVIDERS["quote"], ttl=3, symbol=",".join(batch))
-            return [normalize_quote(r) for r in recs], provider
+            return [normalize_quote(r, provider) for r in recs], provider
 
         try:
             data, provider = await one(symbols)
@@ -445,6 +470,9 @@ class MarketData:
                     "symbol": r["symbol"],
                     "name": r.get("name") or r["symbol"],
                     "region": "Americas",
+                    "kind": r.get("kind"),
+                    "currency": r.get("currency"),
+                    "unit": r.get("unit"),
                     "price": r["last"],
                     "change": r["change"],
                     "change_percent": r["change_percent"],
@@ -468,7 +496,7 @@ class MarketData:
             return {
                 "symbol": sym,
                 "name": names.get(sym, sym),
-                "kind": kind,
+                **pricing(sym, h["provider"]),
                 "price": last["close"],
                 "change": last["close"] - prev["close"],
                 "change_percent": (last["close"] - prev["close"]) / prev["close"] if prev["close"] else None,

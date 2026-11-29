@@ -86,3 +86,15 @@ export function fmtAuto(key: string, v: unknown): string {
   if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return fmtDate(s, true);
   return s;
 }
+
+/** Display unit for a quote or snapshot row: currency, "pts", "JPY per USD", "USD/bbl"… */
+export function unitOf(r?: { unit?: string | null; currency?: string | null } | null): string {
+  return r?.unit || r?.currency || "";
+}
+
+/** Extra context for indices: the home market's currency ("pts · JPY"). */
+export function unitDetail(r?: { unit?: string | null; currency?: string | null; kind?: string } | null): string {
+  if (!r) return "";
+  if (r.kind === "index" && r.currency && r.unit === "pts") return `pts · ${r.currency}`;
+  return unitOf(r);
+}
