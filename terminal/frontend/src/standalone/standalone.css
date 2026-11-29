@@ -1,0 +1,5 @@
+/* Standalone (claude.ai) build: the host page already pads top and bottom for the
+   device's safe areas; add the side gutter here instead of inside the app. */
+html, body { height: 100%; }
+body { background: var(--bg); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.app { padding: 0; }
